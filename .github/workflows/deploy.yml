@@ -1,15 +1,16 @@
 # =============================================================
-# Déploiement automatique Coumao : GitHub -> serveur OVH (FTP)
+# Déploiement automatique Coumao : GitHub -> serveur OVH (SFTP)
 # -------------------------------------------------------------
 # À chaque "push" sur la branche de travail, on envoie le CODE
-# du site sur OVH, en FTPS (chiffré).
+# du site sur OVH en SFTP (port 22, chiffré).
 #
-# ⚠️ ON N'ENVOIE PAS : products.js, les photos produits (assets/products),
-#    ni config.php. Ces fichiers sont gérés par l'app Simple Commerce
-#    (catalogue + secrets) : les écraser effacerait les produits.
+# ⚠️ ON N'ENVOIE JAMAIS : products.js, les photos produits
+#    (assets/products), ni config.php — gérés par l'app Simple
+#    Commerce / secrets. On les RETIRE physiquement avant l'envoi,
+#    et on n'efface rien côté serveur (pas de --delete).
 #
-# 🔐 Il faut UN secret dans GitHub (Settings -> Secrets -> Actions) :
-#    OVH_FTP_PASSWORD = le mot de passe FTP du compte "coumaoq".
+# 🔐 Secret GitHub requis : OVH_FTP_PASSWORD = mot de passe du
+#    compte FTP/SFTP "coumaoq".
 # =============================================================
 name: Déploiement Coumao vers OVH
 
@@ -17,7 +18,7 @@ on:
   push:
     branches:
       - claude/kumao-product-gallery-fsdcc1
-  workflow_dispatch:   # permet aussi de lancer le déploiement à la main
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -26,28 +27,28 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Envoyer sur OVH (FTPS)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ftp.cluster131.hosting.ovh.net
-          username: coumaoq
-          password: ${{ secrets.OVH_FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          server-dir: ./www/
-          # On NE supprime jamais les fichiers côté serveur qui ne sont pas
-          # dans GitHub (ex. produits ajoutés par l'app) :
-          dangerous-clean-slate: false
-          # Fichiers/dossiers à NE PAS envoyer (gérés par l'app, ou dev-only) :
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            assets/js/products.js
-            assets/products/**
-            config.php
-            config.sample.php
-            README.md
-            CLAUDE.md
-            build-preview.cjs
-            .nojekyll
+      - name: Retirer les fichiers à NE PAS déployer (app / secrets / dev)
+        run: |
+          rm -f  assets/js/products.js
+          rm -rf assets/products
+          rm -f  config.php config.sample.php
+          rm -f  README.md CLAUDE.md build-preview.cjs .nojekyll
+          rm -rf .git .github
+
+      - name: Installer lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+
+      - name: Envoyer sur OVH (SFTP)
+        env:
+          SFTP_PASS: ${{ secrets.OVH_FTP_PASSWORD }}
+        run: |
+          lftp -u "coumaoq,$SFTP_PASS" sftp://ftp.cluster131.hosting.ovh.net:22 <<'EOF'
+          set sftp:auto-confirm yes
+          set sftp:connect-program "ssh -a -x -oBatchMode=no -oStrictHostKeyChecking=no"
+          set net:timeout 25
+          set net:max-retries 2
+          # -R = envoi local -> serveur. Pas de --delete : on ne supprime
+          # rien côté serveur (products.js, photos de l'app, config.php restent).
+          mirror -R --verbose --no-perms ./ /home/coumaoq/www/
+          bye
+          EOF
