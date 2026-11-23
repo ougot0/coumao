@@ -9,8 +9,20 @@
 (function () {
   "use strict";
 
-  /* Boutique fermée ? (interrupteur BOUTIQUE.ouverte dans products.js) */
+  /* Statut d'ouverture écrit par le portail Simple Commerce (simplecommerce-statut.json).
+     S'il est présent, il fait autorité ; sinon on retombe sur BOUTIQUE.ouverte (products.js). */
+  var STATUT = null;
+  function loadStatut(done) {
+    try {
+      fetch("/simplecommerce-statut.json", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { STATUT = j; done(); })
+        .catch(function () { done(); });
+    } catch (e) { done(); }
+  }
+  /* Boutique fermée ? */
   function shopClosed() {
+    if (STATUT && typeof STATUT.ferme === "boolean") return STATUT.ferme === true;
     return typeof BOUTIQUE !== "undefined" && BOUTIQUE.ouverte === false;
   }
 
@@ -700,7 +712,10 @@
       document.body.classList.add("shop-closed");
       var banner = document.createElement("div");
       banner.className = "shop-banner";
-      var msg = (typeof BOUTIQUE !== "undefined" && BOUTIQUE.message) || "Commandes temporairement fermées.";
+      var msg = (STATUT && STATUT.ferme && STATUT.message) ||
+                (typeof BOUTIQUE !== "undefined" && BOUTIQUE.message) ||
+                "Commandes temporairement fermées.";
+      if (STATUT && STATUT.ferme && STATUT.reouverture) msg += " Réouverture le " + STATUT.reouverture + ".";
       banner.innerHTML = "🔴 " + msg.replace(/</g, "&lt;");
       document.body.insertBefore(banner, document.body.firstChild);
     }
@@ -776,9 +791,10 @@
     activate("sacs"); // onglet par défaut
   }
 
+  function boot() { loadStatut(init); }
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    init();
+    boot();
   }
 })();

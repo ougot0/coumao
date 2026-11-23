@@ -122,6 +122,7 @@ La cliente a une **application à part appelée « Simple Commerce »** (portail
 - **`[hidden]{display:none!important}`** ajouté en CSS : sans ça, l'attribut `hidden` est ignoré sur les éléments ayant un `display` explicite (bug repéré sur le bouton de réservation).
 - **Bouton payer/réserver** : se réactive tout seul au retour sur la page (bfcache/`pageshow`) et à chaque changement de panier.
 - **Logo & favicon** : issus du logo de la marque. `favicon.ico` à la racine (les navigateurs/aperçus le cherchent là en premier).
+- **Ouverture / fermeture de la boutique** : `main.js` lit **`simplecommerce-statut.json`** (écrit par l'app Simple Commerce : `{"ferme": true/false, "message": "…", "reouverture": "AAAA-MM-JJ"}`). S'il est présent, il **fait autorité** (le bouton « Fermer/Rouvrir le site » de l'app marche en direct). Sinon, on retombe sur `BOUTIQUE.ouverte` dans `products.js`.
 - **CGV** : texte réel fourni par la cliente (cite les articles L.221-18 et L.221-28 3° du Code de la consommation ; pas de rétractation sur les pièces personnalisées).
 
 ---
@@ -139,9 +140,10 @@ La cliente a une **application à part appelée « Simple Commerce »** (portail
 
 ## 9. Mise en ligne (déploiement)
 
-Le site **n'a pas de déploiement automatique** (proposé mais non mis en place — voir §10). Les changements poussés sur GitHub ne sont **PAS** live tant qu'on ne les téléverse pas sur OVH.
+**Déploiement automatique ACTIF** (depuis nov. 2026) : `.github/workflows/deploy.yml` envoie le **code** sur OVH en **FTPS** à chaque push sur la branche. Il faut **un secret GitHub** : `OVH_FTP_PASSWORD` (mot de passe FTP du compte `coumaoq`). Serveur `ftp.cluster131.hosting.ovh.net`, user `coumaoq`, `server-dir: ./www/`.
+⚠️ Le workflow **EXCLUT** `assets/js/products.js`, `assets/products/**`, `config.php` (gérés par l'app / secrets) — ne jamais les retirer de l'`exclude`, sinon on écrase le catalogue de l'app.
 
-**Procédure manuelle (via WinSCP, par la cliente) :**
+**Procédure manuelle de secours (WinSCP)** — si l'auto-déploiement est coupé, ou pour un fichier précis :
 1. Télécharger le ZIP de la branche sur GitHub (bouton vert **Code → Download ZIP**).
 2. **Clic droit → « Extraire tout »** (travailler depuis le vrai dossier, pas l'intérieur du ZIP — sinon « rond interdit » à la copie).
 3. Dans WinSCP, se connecter à OVH en **SFTP** : hôte `ftp.cluster131.hosting.ovh.net` (ou `ssh.cluster131.hosting.ovh.net`), port 22, identifiant + mot de passe FTP OVH (onglet « FTP - SSH » de l'espace OVH).
@@ -159,7 +161,7 @@ Le site **n'a pas de déploiement automatique** (proposé mais non mis en place 
 
 ## 10. Reste à faire / idées
 
-- [ ] **Déploiement automatique GitHub → OVH** (GitHub Actions FTP) pour supprimer le téléversement manuel. **Doit exclure** `products.js` et `assets/products/` (pour ne pas écraser l'app). Nécessite d'enregistrer les identifiants FTP OVH en **secrets GitHub**. (Proposé, refusé/en attente côté cliente.)
+- [x] **Déploiement automatique GitHub → OVH** : FAIT (`.github/workflows/deploy.yml`, FTPS, exclut `products.js` + `assets/products/`). Nécessite le secret GitHub `OVH_FTP_PASSWORD`.
 - [ ] **Faire en sorte que l'app Simple Commerce choisisse l'onglet** d'un produit (aujourd'hui l'app met tout dans « Sacs » ; on compense via la règle « nom en MAJUSCULES = Nouveautés »).
 - [ ] **Vérifier la réception des emails** côté cliente après un vrai test (commande + livraison + réservation).
 - [ ] Optionnel : version transparente du logo (sans le carré blanc) pour l'onglet en thème sombre.

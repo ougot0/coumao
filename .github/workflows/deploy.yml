@@ -1,0 +1,53 @@
+# =============================================================
+# Déploiement automatique Coumao : GitHub -> serveur OVH (FTP)
+# -------------------------------------------------------------
+# À chaque "push" sur la branche de travail, on envoie le CODE
+# du site sur OVH, en FTPS (chiffré).
+#
+# ⚠️ ON N'ENVOIE PAS : products.js, les photos produits (assets/products),
+#    ni config.php. Ces fichiers sont gérés par l'app Simple Commerce
+#    (catalogue + secrets) : les écraser effacerait les produits.
+#
+# 🔐 Il faut UN secret dans GitHub (Settings -> Secrets -> Actions) :
+#    OVH_FTP_PASSWORD = le mot de passe FTP du compte "coumaoq".
+# =============================================================
+name: Déploiement Coumao vers OVH
+
+on:
+  push:
+    branches:
+      - claude/kumao-product-gallery-fsdcc1
+  workflow_dispatch:   # permet aussi de lancer le déploiement à la main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Envoyer sur OVH (FTPS)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ftp.cluster131.hosting.ovh.net
+          username: coumaoq
+          password: ${{ secrets.OVH_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          server-dir: ./www/
+          # On NE supprime jamais les fichiers côté serveur qui ne sont pas
+          # dans GitHub (ex. produits ajoutés par l'app) :
+          dangerous-clean-slate: false
+          # Fichiers/dossiers à NE PAS envoyer (gérés par l'app, ou dev-only) :
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            assets/js/products.js
+            assets/products/**
+            config.php
+            config.sample.php
+            README.md
+            CLAUDE.md
+            build-preview.cjs
+            .nojekyll
