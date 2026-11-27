@@ -1,6 +1,41 @@
 # COUMAO — réglages serveur (Apache / OVH)
 
-# Protéger le fichier de configuration secret (clé Stripe)
+# -------------------------------------------------------------
+# 1) Forcer le HTTPS (http -> https)
+#    Sur OVH mutualisé, le HTTPS est détecté via l'en-tête
+#    X-Forwarded-Proto (il y a un proxy devant Apache).
+# -------------------------------------------------------------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https [NC]
+  RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+</IfModule>
+
+# -------------------------------------------------------------
+# 2) En-têtes de sécurité
+# -------------------------------------------------------------
+<IfModule mod_headers.c>
+  # Empêche le navigateur de "deviner" un type de fichier
+  Header always set X-Content-Type-Options "nosniff"
+  # Empêche d'afficher le site dans un cadre (anti-clickjacking)
+  Header always set X-Frame-Options "SAMEORIGIN"
+  # Ne fuite pas l'URL complète vers les sites externes
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # Oblige le HTTPS côté navigateur pendant 6 mois
+  Header always set Strict-Transport-Security "max-age=15768000"
+  # Limite les permissions sensibles
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+
+  # Politique de sécurité du contenu (CSP)
+  #  - autorise Stripe (js.stripe.com + cadres Stripe)
+  #  - 'unsafe-inline' : nécessaire car le site a des scripts/styles en ligne
+  #  - connect-src 'self' : les paiements/formulaires parlent à nos propres .php
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.stripe.com; frame-src https://js.stripe.com https://checkout.stripe.com https://hooks.stripe.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com; object-src 'none'"
+</IfModule>
+
+# -------------------------------------------------------------
+# 3) Protéger le fichier de configuration secret (clé Stripe)
+# -------------------------------------------------------------
 <Files "config.php">
   Require all denied
 </Files>
